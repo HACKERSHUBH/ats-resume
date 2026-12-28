@@ -163,6 +163,7 @@ public class ResumeParserService {
         r.setEducation(parseEducation(sections.getOrDefault("education", List.of())));
         r.setCertifications(sections.getOrDefault("certifications", List.of()).stream()
                 .map(l -> BULLET.matcher(l).replaceFirst("")).toList());
+        r.setAwards(parseEntries(sections.getOrDefault("awards", List.of())));
         return r;
     }
 
@@ -175,7 +176,8 @@ public class ResumeParserService {
         if (l.matches("(academic )?(education|qualifications)( & training)?|academic background")) return "education";
         if (l.matches("(key |personal |academic )?projects")) return "projects";
         if (l.matches("certifications?( & licenses)?|licenses|certificates|courses|training")) return "certifications";
-        if (l.matches("achievements|awards|accomplishments|honors|languages|interests|hobbies|volunteer.*|publications")) return "other";
+        if (l.matches("(achievements|awards|accomplishments|honors)( & (awards|honors|achievements))?|awards and honors|honors and awards")) return "awards";
+        if (l.matches("languages|interests|hobbies|volunteer.*|publications")) return "other";
         return null;
     }
 
@@ -219,20 +221,39 @@ public class ResumeParserService {
         return out;
     }
 
+    private static final Pattern SINGLE_DATE = Pattern.compile(
+            "(?i)((?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\\.?\\s+\\d{4}|\\b(19|20)\\d{2}\\b)");
+
     private List<Resume.Project> parseProjects(List<String> lines) {
-        List<Resume.Project> out = new ArrayList<>();
-        Resume.Project cur = null;
+        return parseEntries(lines).stream().map(a -> {
+            Resume.Project p = new Resume.Project();
+            p.setName(ResumeTextRenderer.join(" - ", a.getTitle(), a.getOrganization()));
+            p.setDate(a.getDate());
+            p.setDescription(a.getDescription());
+            return p;
+        }).collect(java.util.stream.Collectors.toCollection(ArrayList::new));
+    }
+
+    private List<Resume.Award> parseEntries(List<String> lines) {
+        List<Resume.Award> out = new ArrayList<>();
+        Resume.Award cur = null;
         for (String line : lines) {
             boolean bullet = BULLET.matcher(line).find();
-            if (!bullet && (cur == null || !cur.getBullets().isEmpty()) && TextUtil.wordCount(line) <= 12) {
-                cur = new Resume.Project();
-                String[] parts = line.split("\\s+[|–—-]\\s+", 2);
-                cur.setName(parts[0].trim());
-                if (parts.length > 1) cur.setTechnologies(parts[1].trim());
+            String text = BULLET.matcher(line).replaceFirst("").trim();
+            if (!bullet && (cur == null || !cur.getDescription().isEmpty()) && TextUtil.wordCount(text) <= 12) {
+                cur = new Resume.Award();
+                Matcher d = DATE_RANGE.matcher(text);
+                Matcher s = SINGLE_DATE.matcher(text);
+                if (d.find()) { cur.setDate(d.group()); text = text.replace(d.group(), ""); }
+                else if (s.find()) { cur.setDate(s.group()); text = text.replace(s.group(), ""); }
+                String[] parts = Arrays.stream(text.split("\\s+[|–—-]\\s+|,\\s+|\\s*\\|\\s*"))
+                        .map(String::trim).filter(x -> !x.isEmpty()).toArray(String[]::new);
+                if (parts.length > 0) cur.setTitle(parts[0]);
+                if (parts.length > 1) cur.setOrganization(parts[1]);
                 out.add(cur);
             } else {
-                if (cur == null) { cur = new Resume.Project(); out.add(cur); }
-                cur.getBullets().add(BULLET.matcher(line).replaceFirst(""));
+                if (cur == null) { cur = new Resume.Award(); out.add(cur); }
+                cur.setDescription((cur.getDescription() + " " + text).trim());
             }
         }
         return out;

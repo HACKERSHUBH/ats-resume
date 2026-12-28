@@ -1,5 +1,5 @@
 import { AfterViewInit, Component, ElementRef, OnDestroy, computed, input, signal, viewChild } from '@angular/core';
-import { DEFAULT_ORDER, Resume, SECTION_LABELS, SkillGroup, defaultLayout } from '../core/models';
+import { Award, DEFAULT_ORDER, Resume, SECTION_LABELS, SkillGroup, defaultLayout } from '../core/models';
 
 const PAGE_W = 816;
 const PAGE_H = 1056;
@@ -33,7 +33,7 @@ const PAGE_H = 1056;
 
           @for (s of order(); track s) {
             @if (has(s)) {
-              <h2>{{ labels[s] }}</h2>
+              <h2>{{ heading(s) }}</h2>
               <div [style.text-align]="l.bodyAlign">
                 @switch (s) {
                   @case ('summary') { <p class="para">{{ r.summary }}</p> }
@@ -61,8 +61,8 @@ const PAGE_H = 1056;
                   @case ('projects') {
                     @for (p of r.projects; track $index) {
                       @if (p.name) {
-                        <div class="p-row"><b>{{ join([p.name, p.technologies], ' | ') }}</b><span>{{ p.link }}</span></div>
-                        <ul>@for (b of p.bullets; track $index) { @if (b.trim()) { <li>{{ b }}</li> } }</ul>
+                        <div class="p-row"><b>{{ p.name }}</b><b>{{ p.date }}</b></div>
+                        @if (p.description.trim()) { <p class="para">{{ p.description }}</p> }
                       }
                     }
                   }
@@ -76,6 +76,14 @@ const PAGE_H = 1056;
                   }
                   @case ('certifications') {
                     <ul>@for (c of r.certifications; track $index) { @if (c.trim()) { <li>{{ c }}</li> } }</ul>
+                  }
+                  @default {
+                    @for (a of entries(s); track $index) {
+                      @if (a.title.trim() || a.description.trim()) {
+                        <div class="p-row"><b>{{ join([a.title, a.organization], ', ') }}</b><b>{{ a.date }}</b></div>
+                        @if (a.description.trim()) { <p class="para">{{ a.description }}</p> }
+                      }
+                    }
                   }
                 }
               </div>
@@ -97,7 +105,22 @@ export class ResumePreviewComponent implements AfterViewInit, OnDestroy {
   private ro?: ResizeObserver;
 
   layout = computed(() => ({ ...defaultLayout(), ...(this.resume().layout ?? {}) }));
-  order = computed(() => [...new Set([...(this.resume().sectionOrder ?? []), ...DEFAULT_ORDER])]);
+  order = computed(() => {
+    const r = this.resume();
+    return [...new Set([...(r.sectionOrder ?? []), ...DEFAULT_ORDER, ...(r.customSections ?? []).map(c => 'custom-' + c.id)])];
+  });
+
+  private custom(s: string) {
+    return (this.resume().customSections ?? []).find(c => 'custom-' + c.id === s);
+  }
+
+  heading(s: string) {
+    return (this.labels as Record<string, string>)[s] ?? (this.custom(s)?.title ?? '').toUpperCase();
+  }
+
+  entries(s: string): Award[] {
+    return s === 'awards' ? this.resume().awards ?? [] : this.custom(s)?.items ?? [];
+  }
   groups = computed<SkillGroup[]>(() => {
     const r = this.resume();
     const g = (r.skillGroups ?? []).filter(x => x.items.some(i => i.trim()));
@@ -134,7 +157,7 @@ export class ResumePreviewComponent implements AfterViewInit, OnDestroy {
       case 'education': return r.education.some(e => e.degree?.trim() || e.institution?.trim());
       case 'certifications': return r.certifications.some(c => c.trim());
     }
-    return false;
+    return !!this.heading(s).trim() && this.entries(s).some(a => a.title?.trim() || a.description?.trim());
   }
 
   items(g: SkillGroup) {

@@ -4,7 +4,9 @@ Spring Boot 3 (Java 17) + Angular 21 app to:
 - **Score** a resume (PDF/DOCX/TXT/pasted) against a job description (hard skills, keywords, title, sections, contact, impact, action verbs, length, readability).
 - **Tailor** a resume to a job description (headline, skills ordering, confirmed missing skills, summary rewrite, stronger bullets, relevance ordering; optional AI rewrite).
 - **Build** an ATS-friendly single-column resume from scratch with live preview and PDF/DOCX export.
-  - Drag-and-drop sections, roles, projects, education, certifications, bullets (also between roles and projects) and skills (between categories).
+  - Drag-and-drop sections, roles, projects, education, certifications, awards, bullets (between roles) and skills (between categories).
+  - Awards (title, organization, optional date, description) and Projects (name, optional date, description).
+  - Add custom sections from templates (Volunteer Experience, Publications, Leadership & Activities, Languages, Training & Courses, Custom); headings and entries are editable and the sections can be reordered or deleted.
   - Skill categories (bold heading + inline skills, or stacked) with adjustable space above/below headings.
   - Layout controls: ATS-safe font, size, margins, line/paragraph/section spacing, alignment, presets, page-break preview.
   - Imports keep the original section order, skill categories and dominant font/size.

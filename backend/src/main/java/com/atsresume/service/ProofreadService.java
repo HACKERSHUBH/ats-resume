@@ -89,9 +89,11 @@ public class ProofreadService {
             List<String> b = r.getExperience().get(i).getBullets();
             for (int j = 0; j < b.size(); j++) add(f, "experience." + i + ".bullets." + j, b.get(j));
         }
-        for (int i = 0; i < r.getProjects().size(); i++) {
-            List<String> b = r.getProjects().get(i).getBullets();
-            for (int j = 0; j < b.size(); j++) add(f, "projects." + i + ".bullets." + j, b.get(j));
+        for (int i = 0; i < r.getProjects().size(); i++) add(f, "projects." + i + ".description", r.getProjects().get(i).getDescription());
+        for (int i = 0; i < r.getAwards().size(); i++) add(f, "awards." + i + ".description", r.getAwards().get(i).getDescription());
+        for (int i = 0; i < r.getCustomSections().size(); i++) {
+            List<Resume.Award> items = r.getCustomSections().get(i).getItems();
+            for (int j = 0; j < items.size(); j++) add(f, "customSections." + i + ".items." + j + ".description", items.get(j).getDescription());
         }
         for (int i = 0; i < r.getCertifications().size(); i++) add(f, "certifications." + i, r.getCertifications().get(i));
         return f;

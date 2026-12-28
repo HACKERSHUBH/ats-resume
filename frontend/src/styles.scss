@@ -139,6 +139,8 @@ input[type=range] { padding: 0; margin: .4rem 0 .7rem; }
 .chip-edit { display: inline-flex; align-items: center; gap: .25rem; background: #e0e7ff; color: #3730a3; border-radius: 14px; padding: .2rem .3rem .2rem .65rem; font-size: .85rem; cursor: grab;
   button { border: none; background: none; padding: 0 .3rem; color: #6366f1; line-height: 1; } }
 .chip-input { flex: 1; min-width: 140px; border: none; margin: 0; padding: .2rem; &:focus { outline: none; } }
+.lbl { display: block; font-size: .82rem; color: var(--muted); }
+.add-section { display: flex; gap: .6rem; align-items: center; select { margin: 0; flex: 1; } button { white-space: nowrap; } }
 .presets { display: flex; gap: .4rem; margin-bottom: .6rem; button { font-size: .85rem; } }
 .bullets { min-height: 10px; }
 .cdk-drag-preview { box-shadow: 0 8px 24px rgba(0,0,0,.18); border-radius: 8px; background: #fff; opacity: .95; }

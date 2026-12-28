@@ -111,6 +111,44 @@ class ApiTest {
     }
 
     @Test
+    void handlesProjectsAwardsAndCustomSections() {
+        String text = """
+                Sam Lee
+                sam@x.com | +1 555 333 4444
+                PROJECTS
+                Rate Limiter | Mar 2024
+                Built a distributed rate limiter used by 300+ developers.
+                AWARDS
+                Employee of the Year | Acme Corp | 2023
+                Recognized for leading the cloud migration.
+                """;
+        Resume r = parser.parse(text);
+        assertEquals("Rate Limiter", r.getProjects().get(0).getName());
+        assertEquals("Mar 2024", r.getProjects().get(0).getDate());
+        assertTrue(r.getProjects().get(0).getDescription().startsWith("Built a distributed"));
+        Resume.Award a = r.getAwards().get(0);
+        assertEquals("Employee of the Year", a.getTitle());
+        assertEquals("Acme Corp", a.getOrganization());
+        assertEquals("2023", a.getDate());
+
+        Resume.CustomSection c = new Resume.CustomSection();
+        c.setId("v1");
+        c.setTitle("Volunteer Experience");
+        Resume.Award item = new Resume.Award();
+        item.setTitle("Mentor");
+        item.setDescription("Taught coding to 40 students.");
+        c.setItems(new java.util.ArrayList<>(List.of(item)));
+        r.setCustomSections(new java.util.ArrayList<>(List.of(c)));
+        r.setSectionOrder(new java.util.ArrayList<>(List.of("custom-v1", "awards", "projects")));
+
+        String rendered = ResumeTextRenderer.toText(r);
+        assertTrue(rendered.indexOf("VOLUNTEER EXPERIENCE") < rendered.indexOf("AWARDS"));
+        assertTrue(rendered.indexOf("AWARDS") < rendered.indexOf("PROJECTS"));
+        assertTrue(export.toPdf(r).length > 500);
+        assertTrue(export.toDocx(r).length > 500);
+    }
+
+    @Test
     void proofreadsWithoutTouchingTechTerms() {
         Resume r = new Resume();
         r.setSummary("experienced engineer with strong managment skills , i led the the team.");

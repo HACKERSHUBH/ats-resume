@@ -23,7 +23,7 @@ public class Resume {
     private Layout layout = new Layout();
 
     public static final List<String> DEFAULT_ORDER =
-            List.of("summary", "skills", "experience", "projects", "education", "certifications");
+            List.of("summary", "skills", "experience", "projects", "education", "certifications", "awards");
 
     public List<String> allSkills() {
         if (skillGroups.isEmpty()) return skills;
@@ -34,8 +34,9 @@ public class Resume {
 
     public List<String> orderedSections() {
         LinkedHashSet<String> out = new LinkedHashSet<>();
-        sectionOrder.stream().filter(DEFAULT_ORDER::contains).forEach(out::add);
+        sectionOrder.stream().filter(s -> DEFAULT_ORDER.contains(s) || customSection(s) != null).forEach(out::add);
         out.addAll(DEFAULT_ORDER);
+        customSections.forEach(c -> out.add("custom-" + c.getId()));
         return new ArrayList<>(out);
     }
 
@@ -143,18 +144,62 @@ public class Resume {
 
     public static class Project {
         private String name = "";
-        private String link = "";
-        private String technologies = "";
-        private List<String> bullets = new ArrayList<>();
+        private String date = "";
+        private String description = "";
 
         public String getName() { return name; }
         public void setName(String name) { this.name = name; }
-        public String getLink() { return link; }
-        public void setLink(String link) { this.link = link; }
-        public String getTechnologies() { return technologies; }
-        public void setTechnologies(String technologies) { this.technologies = technologies; }
-        public List<String> getBullets() { return bullets; }
-        public void setBullets(List<String> bullets) { this.bullets = bullets == null ? new ArrayList<>() : bullets; }
+        public String getDate() { return date; }
+        public void setDate(String date) { this.date = date == null ? "" : date; }
+        public String getDescription() { return description; }
+        public void setDescription(String description) { this.description = description == null ? "" : description; }
+        public void setBullets(List<String> bullets) {
+            if (description.isBlank() && bullets != null) description = String.join(" ", bullets.stream().filter(b -> b != null && !b.isBlank()).map(String::trim).toList());
+        }
+    }
+
+    public static class Award {
+        private String title = "";
+        private String organization = "";
+        private String date = "";
+        private String description = "";
+
+        public String getTitle() { return title; }
+        public void setTitle(String v) { title = v == null ? "" : v; }
+        public String getOrganization() { return organization; }
+        public void setOrganization(String v) { organization = v == null ? "" : v; }
+        public String getDate() { return date; }
+        public void setDate(String v) { date = v == null ? "" : v; }
+        public String getDescription() { return description; }
+        public void setDescription(String v) { description = v == null ? "" : v; }
+    }
+
+    public static class CustomSection {
+        private String id = "";
+        private String title = "";
+        private List<Award> items = new ArrayList<>();
+        private java.util.Map<String, String> labels = new java.util.LinkedHashMap<>();
+
+        public java.util.Map<String, String> getLabels() { return labels; }
+        public void setLabels(java.util.Map<String, String> v) { labels = v == null ? new java.util.LinkedHashMap<>() : v; }
+        public String getId() { return id; }
+        public void setId(String v) { id = v == null ? "" : v; }
+        public String getTitle() { return title; }
+        public void setTitle(String v) { title = v == null ? "" : v; }
+        public List<Award> getItems() { return items; }
+        public void setItems(List<Award> v) { items = v == null ? new ArrayList<>() : v; }
+    }
+
+    private List<Award> awards = new ArrayList<>();
+    private List<CustomSection> customSections = new ArrayList<>();
+
+    public List<Award> getAwards() { return awards; }
+    public void setAwards(List<Award> v) { awards = v == null ? new ArrayList<>() : v; }
+    public List<CustomSection> getCustomSections() { return customSections; }
+    public void setCustomSections(List<CustomSection> v) { customSections = v == null ? new ArrayList<>() : v; }
+
+    public CustomSection customSection(String key) {
+        return customSections.stream().filter(c -> key.equals("custom-" + c.getId())).findFirst().orElse(null);
     }
 
     public String getFullName() { return fullName; }

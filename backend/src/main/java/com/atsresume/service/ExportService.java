@@ -30,7 +30,17 @@ public class ExportService {
     private static final Set<String> SERIF = Set.of("times new roman", "georgia", "garamond", "cambria", "book antiqua");
     private static final java.util.Map<String, String> HEADINGS = java.util.Map.of(
             "summary", "PROFESSIONAL SUMMARY", "skills", "SKILLS", "experience", "PROFESSIONAL EXPERIENCE",
-            "projects", "PROJECTS", "education", "EDUCATION", "certifications", "CERTIFICATIONS");
+            "projects", "PROJECTS", "education", "EDUCATION", "certifications", "CERTIFICATIONS", "awards", "AWARDS");
+
+    private static String heading(Resume r, String s) {
+        Resume.CustomSection c = r.customSection(s);
+        return c != null ? c.getTitle().trim().toUpperCase() : HEADINGS.get(s);
+    }
+
+    private static List<Resume.Award> items(Resume r, String s) {
+        Resume.CustomSection c = r.customSection(s);
+        return "awards".equals(s) ? r.getAwards() : c != null ? c.getItems() : List.of();
+    }
 
     private record Fonts(Font name, Font title, Font small, Font heading, Font bold, Font body, Font italic) {}
 
@@ -53,7 +63,7 @@ public class ExportService {
             case "projects" -> r.getProjects().stream().anyMatch(p -> !isBlank(p.getName()));
             case "education" -> r.getEducation().stream().anyMatch(e -> !isBlank(e.getDegree()) || !isBlank(e.getInstitution()));
             case "certifications" -> r.getCertifications().stream().anyMatch(c -> !isBlank(c));
-            default -> false;
+            default -> !isBlank(heading(r, section)) && hasItems(items(r, section));
         };
     }
 
@@ -79,7 +89,7 @@ public class ExportService {
 
         for (String s : r.orderedSections()) {
             if (!hasContent(r, s)) continue;
-            Paragraph h = new Paragraph(HEADINGS.get(s), f.heading());
+            Paragraph h = new Paragraph(heading(r, s), f.heading());
             h.setSpacingBefore((float) l.getSectionSpacing());
             h.setSpacingAfter(para + 3);
             h.add(new Chunk(new LineSeparator(0.7f, 100, DARK, Element.ALIGN_CENTER, -3)));
@@ -119,8 +129,8 @@ public class ExportService {
                 case "projects" -> {
                     for (Resume.Project p : r.getProjects()) {
                         if (isBlank(p.getName())) continue;
-                        split(doc, join(" | ", p.getName(), p.getTechnologies()), f.bold(), p.getLink(), f.small(), lead, para);
-                        bullets(doc, p.getBullets(), f.body(), bodyAlign, lead, para);
+                        split(doc, p.getName(), f.bold(), p.getDate(), f.bold(), lead, para);
+                        add(doc, p.getDescription(), f.body(), bodyAlign, lead, 0, para / 2);
                     }
                 }
                 case "education" -> {
@@ -131,7 +141,13 @@ public class ExportService {
                     }
                 }
                 case "certifications" -> bullets(doc, r.getCertifications(), f.body(), bodyAlign, lead, 0);
-                default -> { }
+                default -> {
+                    for (Resume.Award a : items(r, s)) {
+                        if (isBlank(a.getTitle()) && isBlank(a.getDescription())) continue;
+                        split(doc, join(", ", a.getTitle(), a.getOrganization()), f.bold(), a.getDate(), f.bold(), lead, para);
+                        add(doc, a.getDescription(), f.body(), bodyAlign, lead, 0, para / 2);
+                    }
+                }
             }
         }
         doc.close();
@@ -189,7 +205,7 @@ public class ExportService {
                 if (!hasContent(r, s)) continue;
                 XWPFParagraph h = d.para(ParagraphAlignment.LEFT, l.getSectionSpacing(), l.getParagraphSpacing() + 3);
                 h.setBorderBottom(Borders.SINGLE);
-                d.text(h, HEADINGS.get(s), 1.1, true, false);
+                d.text(h, heading(r, s), 1.1, true, false);
                 switch (s) {
                     case "summary" -> d.text(d.body(0, l.getParagraphSpacing()), r.getSummary(), 1, false, false);
                     case "skills" -> {
@@ -222,9 +238,7 @@ public class ExportService {
                     case "projects" -> {
                         for (Resume.Project p : r.getProjects()) {
                             if (isBlank(p.getName())) continue;
-                            d.text(d.para(ParagraphAlignment.LEFT, l.getParagraphSpacing() + 2, 0),
-                                    join(" | ", p.getName(), p.getTechnologies(), p.getLink()), 1, true, false);
-                            d.bullets(p.getBullets());
+                            d.entry(p.getName(), p.getDate(), p.getDescription());
                         }
                     }
                     case "education" -> {
@@ -239,7 +253,12 @@ public class ExportService {
                         }
                     }
                     case "certifications" -> d.bullets(r.getCertifications());
-                    default -> { }
+                    default -> {
+                        for (Resume.Award a : items(r, s)) {
+                            if (isBlank(a.getTitle()) && isBlank(a.getDescription())) continue;
+                            d.entry(join(", ", a.getTitle(), a.getOrganization()), a.getDate(), a.getDescription());
+                        }
+                    }
                 }
             }
             doc.write(out);
@@ -288,6 +307,13 @@ public class ExportService {
             r.setBold(bold);
             r.setItalic(italic);
             r.setText(text.replaceAll("\\s+", " ").replaceFirst("^\\s+", ""));
+        }
+
+        void entry(String title, String date, String description) {
+            XWPFParagraph p = para(ParagraphAlignment.LEFT, l.getParagraphSpacing() + 2, 0);
+            text(p, title, 1, true, false);
+            if (!isBlank(date)) text(p, "  |  " + date.trim(), 1, true, false);
+            if (!isBlank(description)) text(body(0, l.getParagraphSpacing() / 2), description, 1, false, false);
         }
 
         void bullets(List<String> items) {

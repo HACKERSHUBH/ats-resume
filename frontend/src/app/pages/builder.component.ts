@@ -1,10 +1,11 @@
 import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList, moveItemInArray, transferArrayItem } from '@angular/cdk/drag-drop';
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiService, errorMessage } from '../core/api.service';
 import {
-  ATS_FONTS, AtsReport, Correction, LAYOUT_PRESETS, Layout, Resume, SectionKey, emptyEducation, emptyExperience,
-  emptyProject, emptyResume, flattenSkills, normalizeResume, sampleResume
+  ATS_FONTS, AtsReport, Correction, CustomSection, LAYOUT_PRESETS, Layout, Resume, SECTION_TEMPLATES, SectionKey,
+  emptyAward, emptyEducation, emptyExperience, emptyProject, emptyResume, flattenSkills, normalizeResume, sampleResume
 } from '../core/models';
 import { ResumeStore } from '../core/resume-store.service';
 import { AtsReportComponent } from '../shared/ats-report.component';
@@ -15,14 +16,14 @@ const ACTION_VERBS = ['Architected', 'Automated', 'Delivered', 'Designed', 'Deve
 
 const SECTION_TITLES: Record<SectionKey, string> = {
   summary: 'Professional summary', skills: 'Skills', experience: 'Professional experience',
-  projects: 'Projects', education: 'Education', certifications: 'Certifications'
+  projects: 'Projects', education: 'Education', certifications: 'Certifications', awards: 'Awards'
 };
 
 interface Pick extends Correction { selected: boolean; }
 
 @Component({
   selector: 'app-builder',
-  imports: [FormsModule, CdkDropList, CdkDrag, CdkDragHandle, AtsReportComponent, ResumePreviewComponent],
+  imports: [FormsModule, NgTemplateOutlet, CdkDropList, CdkDrag, CdkDragHandle, AtsReportComponent, ResumePreviewComponent],
   template: `
     <div class="builder-head">
       <h1>ATS-Friendly Resume Builder</h1>
@@ -107,7 +108,8 @@ interface Pick extends Correction { selected: boolean; }
             <div class="sec" cdkDrag cdkDragLockAxis="y">
               <div class="sec-head">
                 <span class="handle" cdkDragHandle title="Drag to reorder section">⠿</span>
-                <span class="grow" (click)="toggle(s)"><span class="caret">{{ open(s) ? '▾' : '▸' }}</span>{{ titles[s] }}</span>
+                <span class="grow" (click)="toggle(s)"><span class="caret">{{ open(s) ? '▾' : '▸' }}</span>{{ sectionTitle(s) }}</span>
+                @if (custom(s)) { <button type="button" class="icon-btn danger" title="Delete section" (click)="removeSection(s)">✕</button> }
               </div>
               @if (open(s)) {
                 @switch (s) {
@@ -149,7 +151,7 @@ interface Pick extends Correction { selected: boolean; }
                     <button type="button" (click)="r.skillGroups.push({ category: '', items: [] }); save()">+ Add category</button>
                   }
                   @case ('experience') {
-                    <p class="tip">Reverse-chronological. 3-6 bullets per role starting with an action verb and a number. Drag bullets between roles and projects. Try: {{ verbs }}.</p>
+                    <p class="tip">Reverse-chronological. 3-6 bullets per role starting with an action verb and a number. Drag bullets between roles. Try: {{ verbs }}.</p>
                     <div cdkDropList (cdkDropListDropped)="move(r.experience, $event)">
                       @for (e of r.experience; track $index; let i = $index) {
                         <div class="entry" cdkDrag cdkDragLockAxis="y">
@@ -190,23 +192,10 @@ interface Pick extends Correction { selected: boolean; }
                           <div class="entry-head"><span class="handle" cdkDragHandle>⠿</span><b>{{ p.name || 'New project' }}</b></div>
                           <div class="fields">
                             <label>Project name<input [(ngModel)]="p.name" /></label>
-                            <label>Technologies<input [(ngModel)]="p.technologies" /></label>
-                            <label class="wide">Link<input [(ngModel)]="p.link" /></label>
+                            <label>Date (optional)<input [(ngModel)]="p.date" placeholder="Jan 2024 - Mar 2024" /></label>
                           </div>
-                          <div class="bullets" cdkDropList [id]="'proj-' + i" [cdkDropListData]="p.bullets"
-                               [cdkDropListConnectedTo]="bulletListIds()" (cdkDropListDropped)="transfer($event)">
-                            @for (b of p.bullets; track $index; let j = $index) {
-                              <div class="bullet" cdkDrag>
-                                <span class="handle" cdkDragHandle>⠿</span>
-                                <textarea rows="2" [(ngModel)]="p.bullets[j]"></textarea>
-                                <button type="button" class="icon-btn" (click)="p.bullets.splice(j, 1); save()">✕</button>
-                              </div>
-                            }
-                          </div>
-                          <div class="row-actions">
-                            <button type="button" (click)="p.bullets.push(''); save()">+ Bullet</button>
-                            <button type="button" class="danger" (click)="r.projects.splice(i, 1); save()">Remove project</button>
-                          </div>
+                          <label class="lbl">Description<textarea rows="3" [(ngModel)]="p.description" placeholder="What you built, the tools used and the measurable result."></textarea></label>
+                          <button type="button" class="danger" (click)="r.projects.splice(i, 1); save()">Remove project</button>
                         </div>
                       }
                     </div>
@@ -245,11 +234,46 @@ interface Pick extends Correction { selected: boolean; }
                     </div>
                     <button type="button" (click)="r.certifications.push(''); save()">+ Add certification</button>
                   }
+                  @case ('awards') {
+                    <ng-container *ngTemplateOutlet="itemsTpl; context: { items: r.awards, labels: awardLabels, noun: 'award' }" />
+                  }
+                  @default {
+                    @if (custom(s); as c) {
+                      <label class="lbl">Section heading<input [(ngModel)]="c.title" placeholder="e.g. Volunteer Experience" /></label>
+                      <ng-container *ngTemplateOutlet="itemsTpl; context: { items: c.items, labels: c.labels ?? defaultLabels, noun: 'entry' }" />
+                    }
+                  }
                 }
               }
             </div>
           }
         </div>
+
+        <div class="sec add-section">
+          <b>Add a section</b>
+          <select [(ngModel)]="templateIndex">
+            @for (t of templates; track t.title; let i = $index) { <option [ngValue]="i">{{ t.title }}</option> }
+          </select>
+          <button type="button" class="primary" (click)="addSection()">+ Add section</button>
+        </div>
+
+        <ng-template #itemsTpl let-items="items" let-labels="labels" let-noun="noun">
+          <div cdkDropList (cdkDropListDropped)="move(items, $event)">
+            @for (a of items; track $index; let i = $index) {
+              <div class="entry" cdkDrag cdkDragLockAxis="y">
+                <div class="entry-head"><span class="handle" cdkDragHandle>⠿</span><b>{{ a.title || 'New ' + noun }}</b></div>
+                <div class="fields">
+                  <label>{{ labels.title }}<input [(ngModel)]="a.title" /></label>
+                  <label>{{ labels.organization }}<input [(ngModel)]="a.organization" /></label>
+                  <label>{{ labels.date }} (optional)<input [(ngModel)]="a.date" placeholder="2024" /></label>
+                </div>
+                <label class="lbl">{{ labels.description }}<textarea rows="2" [(ngModel)]="a.description"></textarea></label>
+                <button type="button" class="danger" (click)="items.splice(i, 1); save()">Remove {{ noun }}</button>
+              </div>
+            }
+          </div>
+          <button type="button" (click)="items.push(newItem()); save()">+ Add {{ noun }}</button>
+        </ng-template>
 
         <div class="sec">
           <div class="sec-head" (click)="toggle('score')"><span class="caret">{{ open('score') ? '▾' : '▸' }}</span>Check ATS score</div>
@@ -283,16 +307,42 @@ export class BuilderComponent {
   info = signal('');
   report = signal<AtsReport | null>(null);
   corrections = signal<Pick[] | null>(null);
-  private opened = signal(new Set<string>(['personal', 'summary', 'skills', 'experience', 'education']));
-  private counts = signal({ exp: 0, proj: 0, skills: 0 });
-  bulletListIds = computed(() => {
-    const c = this.counts();
-    return [...Array.from({ length: c.exp }, (_, i) => 'exp-' + i), ...Array.from({ length: c.proj }, (_, i) => 'proj-' + i)];
-  });
+  private opened = signal(new Set<string>(['personal', 'summary', 'skills', 'experience', 'projects', 'education', 'awards']));
+  private counts = signal({ exp: 0, skills: 0 });
+  bulletListIds = computed(() => Array.from({ length: this.counts().exp }, (_, i) => 'exp-' + i));
   skillListIds = computed(() => Array.from({ length: this.counts().skills }, (_, i) => 'sk-' + i));
   newExp = emptyExperience;
   newEdu = emptyEducation;
   newProject = emptyProject;
+  newItem = () => emptyAward();
+  templates = SECTION_TEMPLATES;
+  templateIndex = 0;
+  awardLabels = { title: 'Award title', organization: 'Organization', date: 'Date', description: 'Description' };
+  defaultLabels = SECTION_TEMPLATES[SECTION_TEMPLATES.length - 1].labels;
+
+  custom(key: string): CustomSection | undefined {
+    return this.r.customSections.find(c => 'custom-' + c.id === key);
+  }
+
+  sectionTitle(key: string) {
+    return (SECTION_TITLES as Record<string, string>)[key] ?? (this.custom(key)?.title || 'Untitled section');
+  }
+
+  addSection() {
+    const t = SECTION_TEMPLATES[this.templateIndex];
+    const id = Date.now().toString(36);
+    this.r.customSections.push({ id, title: t.title, labels: { ...t.labels }, items: structuredClone(t.items) });
+    this.r.sectionOrder.push('custom-' + id);
+    this.toggle('custom-' + id);
+    this.save();
+  }
+
+  removeSection(key: string) {
+    if (!confirm(`Delete the "${this.sectionTitle(key)}" section?`)) return;
+    this.r.customSections = this.r.customSections.filter(c => 'custom-' + c.id !== key);
+    this.r.sectionOrder = this.r.sectionOrder.filter(s => s !== key);
+    this.save();
+  }
 
   constructor() {
     this.syncCounts();
@@ -317,9 +367,9 @@ export class BuilderComponent {
   }
 
   private syncCounts() {
-    const c = { exp: this.r.experience.length, proj: this.r.projects.length, skills: this.r.skillGroups.length };
+    const c = { exp: this.r.experience.length, skills: this.r.skillGroups.length };
     const p = this.counts();
-    if (c.exp !== p.exp || c.proj !== p.proj || c.skills !== p.skills) this.counts.set(c);
+    if (c.exp !== p.exp || c.skills !== p.skills) this.counts.set(c);
   }
 
   move<T>(list: T[], e: CdkDragDrop<unknown>) {
@@ -419,7 +469,12 @@ export class BuilderComponent {
   where(path: string) {
     const p = path.split('.');
     if (p[0] === 'experience') return `${this.r.experience[+p[1]]?.role || 'Role ' + (+p[1] + 1)}, bullet ${+p[3] + 1}`;
-    if (p[0] === 'projects') return `${this.r.projects[+p[1]]?.name || 'Project ' + (+p[1] + 1)}, bullet ${+p[3] + 1}`;
+    if (p[0] === 'projects') return this.r.projects[+p[1]]?.name || 'Project ' + (+p[1] + 1);
+    if (p[0] === 'awards') return this.r.awards[+p[1]]?.title || 'Award ' + (+p[1] + 1);
+    if (p[0] === 'customSections') {
+      const c = this.r.customSections[+p[1]];
+      return `${c?.title || 'Section'}: ${c?.items[+p[3]]?.title || 'entry ' + (+p[3] + 1)}`;
+    }
     if (p[0] === 'certifications') return `Certification ${+p[1] + 1}`;
     return p[0][0].toUpperCase() + p[0].slice(1);
   }

@@ -51,8 +51,8 @@ public final class ResumeTextRenderer {
                     if (r.getProjects().stream().anyMatch(p -> !TextUtil.isBlank(p.getName()))) {
                         sb.append("\nPROJECTS\n");
                         for (Resume.Project p : r.getProjects()) {
-                            line(sb, join(" | ", p.getName(), p.getTechnologies(), p.getLink()));
-                            bullets(sb, p.getBullets());
+                            line(sb, join(" | ", p.getName(), p.getDate()));
+                            line(sb, p.getDescription());
                         }
                     }
                 }
@@ -71,10 +71,27 @@ public final class ResumeTextRenderer {
                         bullets(sb, r.getCertifications());
                     }
                 }
-                default -> { }
+                case "awards" -> items(sb, "AWARDS", r.getAwards());
+                default -> {
+                    Resume.CustomSection c = r.customSection(s);
+                    if (c != null) items(sb, c.getTitle().toUpperCase(), c.getItems());
+                }
             }
         }
         return sb.toString();
+    }
+
+    public static boolean hasItems(List<Resume.Award> items) {
+        return items.stream().anyMatch(a -> !TextUtil.isBlank(a.getTitle()) || !TextUtil.isBlank(a.getDescription()));
+    }
+
+    private static void items(StringBuilder sb, String heading, List<Resume.Award> items) {
+        if (TextUtil.isBlank(heading) || !hasItems(items)) return;
+        sb.append('\n').append(heading).append('\n');
+        for (Resume.Award a : items) {
+            line(sb, join(" | ", a.getTitle(), a.getOrganization(), a.getDate()));
+            line(sb, a.getDescription());
+        }
     }
 
     public static List<String[]> skillLines(Resume r) {

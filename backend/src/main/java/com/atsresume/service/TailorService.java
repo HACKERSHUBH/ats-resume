@@ -75,7 +75,7 @@ public class TailorService {
 
         List<Resume.Project> projects = new ArrayList<>(r.getProjects());
         projects.sort(Comparator.comparingInt((Resume.Project p) ->
-                -relevance(p.getName() + " " + p.getTechnologies() + " " + String.join(" ", p.getBullets()), terms)));
+                -relevance(p.getName() + " " + p.getDescription(), terms)));
         if (!projects.equals(r.getProjects())) { r.setProjects(projects); changes.add("Reordered projects by relevance to the job."); }
 
         boolean aiUsed = ai.rewrite(r, req.jobDescription(), target, r.allSkills());

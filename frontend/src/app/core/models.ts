@@ -18,19 +18,57 @@ export interface Education {
 
 export interface Project {
   name: string;
-  link: string;
-  technologies: string;
-  bullets: string[];
+  date: string;
+  description: string;
 }
 
-export type SectionKey = 'summary' | 'skills' | 'experience' | 'projects' | 'education' | 'certifications';
+export interface Award {
+  title: string;
+  organization: string;
+  date: string;
+  description: string;
+}
+
+export interface CustomSection {
+  id: string;
+  title: string;
+  labels?: SectionTemplate['labels'];
+  items: Award[];
+}
+
+export interface SectionTemplate {
+  title: string;
+  labels: { title: string; organization: string; date: string; description: string };
+  items: Award[];
+}
+
+const entry = (title = '', organization = '', date = '', description = ''): Award => ({ title, organization, date, description });
+
+export const SECTION_TEMPLATES: SectionTemplate[] = [
+  { title: 'Volunteer Experience', labels: { title: 'Role', organization: 'Organization', date: 'Date', description: 'Description' },
+    items: [entry('Volunteer Mentor', 'Code for Good', '2023 - Present', 'Mentored 20+ students in programming fundamentals.')] },
+  { title: 'Publications', labels: { title: 'Title', organization: 'Publisher / Journal', date: 'Date', description: 'Summary' },
+    items: [entry('Paper or article title', 'Publisher', '2024', 'One-line summary of the publication and its impact.')] },
+  { title: 'Leadership & Activities', labels: { title: 'Position', organization: 'Organization', date: 'Date', description: 'Description' },
+    items: [entry('President', 'Computer Science Club', '2022 - 2023', 'Led a 50-member club and organized 6 technical events.')] },
+  { title: 'Languages', labels: { title: 'Language', organization: 'Proficiency', date: 'Date', description: 'Notes' },
+    items: [entry('English', 'Native'), entry('Spanish', 'Professional working proficiency')] },
+  { title: 'Training & Courses', labels: { title: 'Course', organization: 'Provider', date: 'Date', description: 'Description' },
+    items: [entry('Course name', 'Provider', '2024', '')] },
+  { title: 'Custom Section', labels: { title: 'Title', organization: 'Subtitle', date: 'Date', description: 'Description' },
+    items: [entry()] }
+];
+
+export const emptyAward = entry;
+
+export type SectionKey = 'summary' | 'skills' | 'experience' | 'projects' | 'education' | 'certifications' | 'awards';
 
 export const SECTION_LABELS: Record<SectionKey, string> = {
   summary: 'PROFESSIONAL SUMMARY', skills: 'SKILLS', experience: 'PROFESSIONAL EXPERIENCE',
-  projects: 'PROJECTS', education: 'EDUCATION', certifications: 'CERTIFICATIONS'
+  projects: 'PROJECTS', education: 'EDUCATION', certifications: 'CERTIFICATIONS', awards: 'AWARDS'
 };
 
-export const DEFAULT_ORDER: SectionKey[] = ['summary', 'skills', 'experience', 'projects', 'education', 'certifications'];
+export const DEFAULT_ORDER: SectionKey[] = ['summary', 'skills', 'experience', 'projects', 'education', 'certifications', 'awards'];
 
 export interface SkillGroup {
   category: string;
@@ -88,7 +126,9 @@ export interface Resume {
   education: Education[];
   projects: Project[];
   certifications: string[];
-  sectionOrder: SectionKey[];
+  awards: Award[];
+  customSections: CustomSection[];
+  sectionOrder: string[];
   skillGroups: SkillGroup[];
   layout: Layout;
 }
@@ -96,8 +136,15 @@ export interface Resume {
 export function normalizeResume(r: Partial<Resume>): Resume {
   const base = { ...emptyResume(), ...r } as Resume;
   base.layout = { ...defaultLayout(), ...(r.layout ?? {}) };
-  const order = (r.sectionOrder ?? []).filter(s => DEFAULT_ORDER.includes(s));
-  base.sectionOrder = [...new Set([...order, ...DEFAULT_ORDER])];
+  base.awards = r.awards ?? [];
+  base.customSections = r.customSections ?? [];
+  base.projects = (r.projects ?? []).map((p: any) => ({
+    name: p.name ?? '', date: p.date ?? '',
+    description: p.description ?? (p.bullets ?? []).filter((b: string) => b?.trim()).join(' ')
+  }));
+  const customKeys = base.customSections.map(c => 'custom-' + c.id);
+  const valid = (s: string) => (DEFAULT_ORDER as string[]).includes(s) || customKeys.includes(s);
+  base.sectionOrder = [...new Set([...(r.sectionOrder ?? []).filter(valid), ...DEFAULT_ORDER, ...customKeys])];
   if (!r.skillGroups?.length) base.skillGroups = r.skills?.length ? [{ category: '', items: [...r.skills] }] : [{ category: '', items: [] }];
   return base;
 }
@@ -139,11 +186,12 @@ export interface ParseResponse {
 
 export const emptyExperience = (): Experience => ({ role: '', company: '', location: '', startDate: '', endDate: '', bullets: [''] });
 export const emptyEducation = (): Education => ({ degree: '', institution: '', location: '', startDate: '', endDate: '', grade: '' });
-export const emptyProject = (): Project => ({ name: '', link: '', technologies: '', bullets: [''] });
+export const emptyProject = (): Project => ({ name: '', date: '', description: '' });
 
 export const emptyResume = (): Resume => ({
   fullName: '', title: '', email: '', phone: '', location: '', linkedin: '', website: '', summary: '',
   skills: [], experience: [emptyExperience()], education: [emptyEducation()], projects: [], certifications: [],
+  awards: [], customSections: [],
   sectionOrder: [...DEFAULT_ORDER], skillGroups: [{ category: '', items: [] }], layout: defaultLayout()
 });
 
@@ -177,7 +225,9 @@ export const sampleResume = (): Resume => ({
     }
   ],
   education: [{ degree: 'B.S. Computer Science', institution: 'University of Texas at Dallas', location: 'Dallas, TX', startDate: '2014', endDate: '2018', grade: 'GPA: 3.7/4.0' }],
-  projects: [{ name: 'Open Source Rate Limiter', link: 'github.com/alexmorgan/rate-limiter', technologies: 'Java, Redis', bullets: ['Built a distributed token-bucket rate limiter adopted by 300+ GitHub users'] }],
+  projects: [{ name: 'Open Source Rate Limiter', date: 'Jan 2024 - Apr 2024', description: 'Built a distributed token-bucket rate limiter in Java and Redis, adopted by 300+ GitHub users.' }],
+  awards: [{ title: 'Engineering Excellence Award', organization: 'Globex Corporation', date: '2023', description: 'Recognized for leading the zero-downtime migration of the payments platform to AWS.' }],
+  customSections: [],
   certifications: ['AWS Certified Solutions Architect - Associate (2023)', 'Certified Kubernetes Application Developer (CKAD)'],
   sectionOrder: [...DEFAULT_ORDER],
   skillGroups: [
