@@ -43,7 +43,7 @@ public class AiRewriter {
             Map<String, Object> input = new LinkedHashMap<>();
             input.put("targetTitle", targetTitle);
             input.put("summary", resume.getSummary());
-            input.put("skills", resume.getSkills());
+            input.put("skills", resume.allSkills());
             List<Map<String, Object>> exp = new ArrayList<>();
             for (Resume.Experience e : resume.getExperience()) {
                 exp.add(Map.of("role", e.getRole(), "company", e.getCompany(), "bullets", e.getBullets()));

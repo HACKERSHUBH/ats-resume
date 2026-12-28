@@ -78,7 +78,7 @@ public class TailorService {
                 -relevance(p.getName() + " " + p.getTechnologies() + " " + String.join(" ", p.getBullets()), terms)));
         if (!projects.equals(r.getProjects())) { r.setProjects(projects); changes.add("Reordered projects by relevance to the job."); }
 
-        boolean aiUsed = ai.rewrite(r, req.jobDescription(), target, r.getSkills());
+        boolean aiUsed = ai.rewrite(r, req.jobDescription(), target, r.allSkills());
         if (aiUsed) {
             changes.add("AI rewrote the summary and experience bullets using job-description terminology (no new facts added).");
         } else {
@@ -99,27 +99,46 @@ public class TailorService {
 
     private void tailorSkills(Resume r, JobDescriptionAnalyzer.Analysis a, List<String> confirmed, List<String> changes) {
         LinkedHashMap<String, String> skills = new LinkedHashMap<>();
-        r.getSkills().forEach(s -> skills.putIfAbsent(TextUtil.normalize(s).trim(), s.trim()));
+        r.allSkills().forEach(s -> skills.putIfAbsent(TextUtil.normalize(s).trim(), s.trim()));
         List<String> added = new ArrayList<>();
         for (String c : confirmed) {
             String k = TextUtil.normalize(c).trim();
             if (!k.isEmpty() && !skills.containsKey(k)) { skills.put(k, TextUtil.capitalizeSkill(k)); added.add(TextUtil.capitalizeSkill(k)); }
         }
         List<String> jdOrder = new ArrayList<>(a.skills().keySet());
-        List<String> ordered = skills.entrySet().stream()
-                .sorted(Comparator.comparingInt(e -> {
-                    int i = jdOrder.indexOf(e.getKey());
-                    if (i < 0) i = jdOrder.indexOf(jdOrder.stream().filter(j -> TextUtil.contains(e.getKey(), j)).findFirst().orElse(""));
-                    return i < 0 ? Integer.MAX_VALUE : i;
-                }))
-                .map(Map.Entry::getValue).collect(Collectors.toList());
+        Comparator<String> byJd = Comparator.comparingInt(s -> {
+            String k = TextUtil.normalize(s).trim();
+            int i = jdOrder.indexOf(k);
+            if (i < 0) i = jdOrder.indexOf(jdOrder.stream().filter(j -> TextUtil.contains(k, j)).findFirst().orElse(""));
+            return i < 0 ? Integer.MAX_VALUE : i;
+        });
         if (!added.isEmpty()) changes.add("Added confirmed skills: " + String.join(", ", added) + ".");
-        if (!ordered.equals(r.getSkills())) changes.add("Reordered skills so those requested in the job description appear first.");
-        r.setSkills(ordered);
+        if (r.getSkillGroups().isEmpty()) {
+            List<String> ordered = skills.values().stream().sorted(byJd).collect(Collectors.toList());
+            if (!ordered.equals(r.getSkills())) changes.add("Reordered skills so those requested in the job description appear first.");
+            r.setSkills(ordered);
+            return;
+        }
+        if (!added.isEmpty()) {
+            Resume.SkillGroup target = r.getSkillGroups().stream().filter(g -> g.getCategory().isBlank()).findFirst().orElseGet(() -> {
+                Resume.SkillGroup g = new Resume.SkillGroup("Additional Skills", List.of());
+                r.getSkillGroups().add(g);
+                return g;
+            });
+            target.getItems().addAll(added);
+        }
+        boolean moved = false;
+        for (Resume.SkillGroup g : r.getSkillGroups()) {
+            List<String> sorted = g.getItems().stream().sorted(byJd).collect(Collectors.toList());
+            moved |= !sorted.equals(g.getItems());
+            g.setItems(sorted);
+        }
+        if (moved) changes.add("Reordered skills within each category so job-description matches appear first.");
+        r.setSkills(r.allSkills());
     }
 
     private String buildSummary(Resume r, JobDescriptionAnalyzer.Analysis a, String target) {
-        String resumeNorm = TextUtil.normalize(String.join(" ", r.getSkills()) + " " + ResumeTextRenderer.toText(r));
+        String resumeNorm = TextUtil.normalize(String.join(" ", r.allSkills()) + " " + ResumeTextRenderer.toText(r));
         List<String> top = a.skills().keySet().stream().filter(s -> TextUtil.contains(resumeNorm, s))
                 .limit(5).map(TextUtil::capitalizeSkill).toList();
         int years = yearsOfExperience(r);

@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { Observable, map, of, switchMap } from 'rxjs';
 import { ApiService, errorMessage } from '../core/api.service';
-import { AtsReport, Resume, TailorResponse } from '../core/models';
+import { AtsReport, Resume, TailorResponse, normalizeResume } from '../core/models';
 import { ResumeStore } from '../core/resume-store.service';
 import { AtsReportComponent } from '../shared/ats-report.component';
 import { ResumeInputComponent } from '../shared/resume-input.component';
@@ -132,7 +132,7 @@ export class TailorComponent {
   }
 
   edit(resume: Resume) {
-    this.store.set(resume);
+    this.store.set(normalizeResume(resume));
     this.router.navigate(['/builder']);
   }
 

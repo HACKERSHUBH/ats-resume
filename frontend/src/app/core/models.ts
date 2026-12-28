@@ -23,6 +23,57 @@ export interface Project {
   bullets: string[];
 }
 
+export type SectionKey = 'summary' | 'skills' | 'experience' | 'projects' | 'education' | 'certifications';
+
+export const SECTION_LABELS: Record<SectionKey, string> = {
+  summary: 'PROFESSIONAL SUMMARY', skills: 'SKILLS', experience: 'PROFESSIONAL EXPERIENCE',
+  projects: 'PROJECTS', education: 'EDUCATION', certifications: 'CERTIFICATIONS'
+};
+
+export const DEFAULT_ORDER: SectionKey[] = ['summary', 'skills', 'experience', 'projects', 'education', 'certifications'];
+
+export interface SkillGroup {
+  category: string;
+  items: string[];
+}
+
+export interface Layout {
+  fontFamily: string;
+  fontSize: number;
+  margin: number;
+  lineHeight: number;
+  paragraphSpacing: number;
+  sectionSpacing: number;
+  headerAlign: 'center' | 'left';
+  bodyAlign: 'left' | 'justify';
+  skillsStyle: 'inline' | 'stacked';
+  skillSpaceAbove: number;
+  skillSpaceBelow: number;
+}
+
+export const defaultLayout = (): Layout => ({
+  fontFamily: 'Calibri', fontSize: 10.5, margin: 0.6, lineHeight: 1.15, paragraphSpacing: 2, sectionSpacing: 8,
+  headerAlign: 'center', bodyAlign: 'left', skillsStyle: 'inline', skillSpaceAbove: 2, skillSpaceBelow: 0
+});
+
+export const LAYOUT_PRESETS: Record<string, Partial<Layout>> = {
+  Compact: { fontSize: 10, margin: 0.5, lineHeight: 1.05, paragraphSpacing: 1, sectionSpacing: 6, skillSpaceAbove: 1 },
+  Balanced: { fontSize: 10.5, margin: 0.6, lineHeight: 1.15, paragraphSpacing: 2, sectionSpacing: 8, skillSpaceAbove: 2 },
+  Spacious: { fontSize: 11, margin: 0.8, lineHeight: 1.3, paragraphSpacing: 4, sectionSpacing: 12, skillSpaceAbove: 4 }
+};
+
+export const ATS_FONTS = ['Calibri', 'Arial', 'Helvetica', 'Garamond', 'Georgia', 'Cambria', 'Times New Roman'];
+
+export interface Correction {
+  path: string;
+  offset: number;
+  length: number;
+  original: string;
+  replacement: string;
+  message: string;
+  type: 'spelling' | 'grammar';
+}
+
 export interface Resume {
   fullName: string;
   title: string;
@@ -37,7 +88,22 @@ export interface Resume {
   education: Education[];
   projects: Project[];
   certifications: string[];
+  sectionOrder: SectionKey[];
+  skillGroups: SkillGroup[];
+  layout: Layout;
 }
+
+export function normalizeResume(r: Partial<Resume>): Resume {
+  const base = { ...emptyResume(), ...r } as Resume;
+  base.layout = { ...defaultLayout(), ...(r.layout ?? {}) };
+  const order = (r.sectionOrder ?? []).filter(s => DEFAULT_ORDER.includes(s));
+  base.sectionOrder = [...new Set([...order, ...DEFAULT_ORDER])];
+  if (!r.skillGroups?.length) base.skillGroups = r.skills?.length ? [{ category: '', items: [...r.skills] }] : [{ category: '', items: [] }];
+  return base;
+}
+
+export const flattenSkills = (groups: SkillGroup[]) =>
+  [...new Set(groups.flatMap(g => g.items.map(i => i.trim()).filter(Boolean)))];
 
 export interface Suggestion {
   severity: 'high' | 'medium' | 'low' | 'info';
@@ -77,7 +143,8 @@ export const emptyProject = (): Project => ({ name: '', link: '', technologies: 
 
 export const emptyResume = (): Resume => ({
   fullName: '', title: '', email: '', phone: '', location: '', linkedin: '', website: '', summary: '',
-  skills: [], experience: [emptyExperience()], education: [emptyEducation()], projects: [], certifications: []
+  skills: [], experience: [emptyExperience()], education: [emptyEducation()], projects: [], certifications: [],
+  sectionOrder: [...DEFAULT_ORDER], skillGroups: [{ category: '', items: [] }], layout: defaultLayout()
 });
 
 export const sampleResume = (): Resume => ({
@@ -111,5 +178,13 @@ export const sampleResume = (): Resume => ({
   ],
   education: [{ degree: 'B.S. Computer Science', institution: 'University of Texas at Dallas', location: 'Dallas, TX', startDate: '2014', endDate: '2018', grade: 'GPA: 3.7/4.0' }],
   projects: [{ name: 'Open Source Rate Limiter', link: 'github.com/alexmorgan/rate-limiter', technologies: 'Java, Redis', bullets: ['Built a distributed token-bucket rate limiter adopted by 300+ GitHub users'] }],
-  certifications: ['AWS Certified Solutions Architect - Associate (2023)', 'Certified Kubernetes Application Developer (CKAD)']
+  certifications: ['AWS Certified Solutions Architect - Associate (2023)', 'Certified Kubernetes Application Developer (CKAD)'],
+  sectionOrder: [...DEFAULT_ORDER],
+  skillGroups: [
+    { category: 'Languages & Frameworks', items: ['Java', 'Spring Boot', 'Angular', 'TypeScript', 'REST APIs'] },
+    { category: 'Cloud & DevOps', items: ['AWS', 'Docker', 'Kubernetes', 'CI/CD'] },
+    { category: 'Data & Messaging', items: ['Kafka', 'PostgreSQL'] },
+    { category: 'Practices', items: ['Microservices', 'JUnit', 'Agile'] }
+  ],
+  layout: defaultLayout()
 });

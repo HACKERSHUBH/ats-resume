@@ -4,6 +4,11 @@ Spring Boot 3 (Java 17) + Angular 21 app to:
 - **Score** a resume (PDF/DOCX/TXT/pasted) against a job description (hard skills, keywords, title, sections, contact, impact, action verbs, length, readability).
 - **Tailor** a resume to a job description (headline, skills ordering, confirmed missing skills, summary rewrite, stronger bullets, relevance ordering; optional AI rewrite).
 - **Build** an ATS-friendly single-column resume from scratch with live preview and PDF/DOCX export.
+  - Drag-and-drop sections, roles, projects, education, certifications, bullets (also between roles and projects) and skills (between categories).
+  - Skill categories (bold heading + inline skills, or stacked) with adjustable space above/below headings.
+  - Layout controls: ATS-safe font, size, margins, line/paragraph/section spacing, alignment, presets, page-break preview.
+  - Imports keep the original section order, skill categories and dominant font/size.
+  - Autocorrect: LanguageTool (`PROOFREAD_URL`, default public API) plus offline rules; tech terms are protected.
 
 ## Structure
 ```
@@ -22,6 +27,7 @@ render.yaml  Render.com blueprint (free plan)
 | POST | /api/resume/parse | multipart `file` |
 | POST | /api/resume/parse-text | `{text}` |
 | POST | /api/resume/export/pdf \| docx | Resume JSON |
+| POST | /api/resume/proofread | Resume JSON -> corrections |
 | GET | /api/info | AI status |
 
 ## Run locally

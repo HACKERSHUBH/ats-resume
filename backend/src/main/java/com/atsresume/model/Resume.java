@@ -1,6 +1,7 @@
 package com.atsresume.model;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 
 public class Resume {
@@ -17,6 +18,84 @@ public class Resume {
     private List<Education> education = new ArrayList<>();
     private List<Project> projects = new ArrayList<>();
     private List<String> certifications = new ArrayList<>();
+    private List<String> sectionOrder = new ArrayList<>(DEFAULT_ORDER);
+    private List<SkillGroup> skillGroups = new ArrayList<>();
+    private Layout layout = new Layout();
+
+    public static final List<String> DEFAULT_ORDER =
+            List.of("summary", "skills", "experience", "projects", "education", "certifications");
+
+    public List<String> allSkills() {
+        if (skillGroups.isEmpty()) return skills;
+        LinkedHashSet<String> out = new LinkedHashSet<>();
+        skillGroups.forEach(g -> g.getItems().stream().filter(s -> s != null && !s.isBlank()).map(String::trim).forEach(out::add));
+        return new ArrayList<>(out);
+    }
+
+    public List<String> orderedSections() {
+        LinkedHashSet<String> out = new LinkedHashSet<>();
+        sectionOrder.stream().filter(DEFAULT_ORDER::contains).forEach(out::add);
+        out.addAll(DEFAULT_ORDER);
+        return new ArrayList<>(out);
+    }
+
+    public static class SkillGroup {
+        private String category = "";
+        private List<String> items = new ArrayList<>();
+
+        public SkillGroup() {}
+        public SkillGroup(String category, List<String> items) { this.category = category; this.items = new ArrayList<>(items); }
+        public String getCategory() { return category; }
+        public void setCategory(String category) { this.category = category == null ? "" : category; }
+        public List<String> getItems() { return items; }
+        public void setItems(List<String> items) { this.items = items == null ? new ArrayList<>() : items; }
+    }
+
+    public static class Layout {
+        private String fontFamily = "Calibri";
+        private double fontSize = 10.5;
+        private double margin = 0.6;
+        private double lineHeight = 1.15;
+        private double paragraphSpacing = 2;
+        private double sectionSpacing = 8;
+        private String headerAlign = "center";
+        private String bodyAlign = "left";
+        private String skillsStyle = "inline";
+        private double skillSpaceAbove = 2;
+        private double skillSpaceBelow = 0;
+
+        public String getFontFamily() { return fontFamily; }
+        public void setFontFamily(String v) { fontFamily = v; }
+        public double getFontSize() { return fontSize; }
+        public void setFontSize(double v) { fontSize = clamp(v, 8, 14); }
+        public double getMargin() { return margin; }
+        public void setMargin(double v) { margin = clamp(v, 0.3, 1.5); }
+        public double getLineHeight() { return lineHeight; }
+        public void setLineHeight(double v) { lineHeight = clamp(v, 1, 2); }
+        public double getParagraphSpacing() { return paragraphSpacing; }
+        public void setParagraphSpacing(double v) { paragraphSpacing = clamp(v, 0, 24); }
+        public double getSectionSpacing() { return sectionSpacing; }
+        public void setSectionSpacing(double v) { sectionSpacing = clamp(v, 0, 36); }
+        public String getHeaderAlign() { return headerAlign; }
+        public void setHeaderAlign(String v) { headerAlign = v; }
+        public String getBodyAlign() { return bodyAlign; }
+        public void setBodyAlign(String v) { bodyAlign = v; }
+        public String getSkillsStyle() { return skillsStyle; }
+        public void setSkillsStyle(String v) { skillsStyle = v; }
+        public double getSkillSpaceAbove() { return skillSpaceAbove; }
+        public void setSkillSpaceAbove(double v) { skillSpaceAbove = clamp(v, 0, 24); }
+        public double getSkillSpaceBelow() { return skillSpaceBelow; }
+        public void setSkillSpaceBelow(double v) { skillSpaceBelow = clamp(v, 0, 24); }
+
+        private static double clamp(double v, double min, double max) { return Math.max(min, Math.min(max, v)); }
+    }
+
+    public List<String> getSectionOrder() { return sectionOrder; }
+    public void setSectionOrder(List<String> v) { sectionOrder = v == null ? new ArrayList<>(DEFAULT_ORDER) : v; }
+    public List<SkillGroup> getSkillGroups() { return skillGroups; }
+    public void setSkillGroups(List<SkillGroup> v) { skillGroups = v == null ? new ArrayList<>() : v; }
+    public Layout getLayout() { return layout; }
+    public void setLayout(Layout v) { layout = v == null ? new Layout() : v; }
 
     public static class Experience {
         private String role = "";

@@ -3,6 +3,7 @@ package com.atsresume.service;
 import com.atsresume.model.Resume;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -25,38 +26,70 @@ public final class ResumeTextRenderer {
         line(sb, r.getFullName());
         line(sb, r.getTitle());
         line(sb, contactLine(r));
-        if (!TextUtil.isBlank(r.getSummary())) {
-            sb.append("\nPROFESSIONAL SUMMARY\n").append(r.getSummary().trim()).append('\n');
-        }
-        if (!r.getSkills().isEmpty()) {
-            sb.append("\nSKILLS\n").append(String.join(", ", r.getSkills())).append('\n');
-        }
-        if (!r.getExperience().isEmpty()) {
-            sb.append("\nPROFESSIONAL EXPERIENCE\n");
-            for (Resume.Experience e : r.getExperience()) {
-                line(sb, join(" | ", e.getRole(), e.getCompany(), e.getLocation(), dates(e.getStartDate(), e.getEndDate())));
-                bullets(sb, e.getBullets());
+        for (String s : r.orderedSections()) {
+            switch (s) {
+                case "summary" -> {
+                    if (!TextUtil.isBlank(r.getSummary())) sb.append("\nPROFESSIONAL SUMMARY\n").append(r.getSummary().trim()).append('\n');
+                }
+                case "skills" -> {
+                    List<String[]> lines = skillLines(r);
+                    if (!lines.isEmpty()) {
+                        sb.append("\nSKILLS\n");
+                        lines.forEach(l -> sb.append(l[0].isEmpty() ? l[1] : l[0] + ": " + l[1]).append('\n'));
+                    }
+                }
+                case "experience" -> {
+                    if (r.getExperience().stream().anyMatch(e -> !TextUtil.isBlank(e.getRole()) || !TextUtil.isBlank(e.getCompany()))) {
+                        sb.append("\nPROFESSIONAL EXPERIENCE\n");
+                        for (Resume.Experience e : r.getExperience()) {
+                            line(sb, join(" | ", e.getRole(), e.getCompany(), e.getLocation(), dates(e.getStartDate(), e.getEndDate())));
+                            bullets(sb, e.getBullets());
+                        }
+                    }
+                }
+                case "projects" -> {
+                    if (r.getProjects().stream().anyMatch(p -> !TextUtil.isBlank(p.getName()))) {
+                        sb.append("\nPROJECTS\n");
+                        for (Resume.Project p : r.getProjects()) {
+                            line(sb, join(" | ", p.getName(), p.getTechnologies(), p.getLink()));
+                            bullets(sb, p.getBullets());
+                        }
+                    }
+                }
+                case "education" -> {
+                    if (r.getEducation().stream().anyMatch(e -> !TextUtil.isBlank(e.getDegree()) || !TextUtil.isBlank(e.getInstitution()))) {
+                        sb.append("\nEDUCATION\n");
+                        for (Resume.Education e : r.getEducation()) {
+                            line(sb, join(" | ", e.getDegree(), e.getInstitution(), e.getLocation(),
+                                    dates(e.getStartDate(), e.getEndDate()), e.getGrade()));
+                        }
+                    }
+                }
+                case "certifications" -> {
+                    if (r.getCertifications().stream().anyMatch(c -> !TextUtil.isBlank(c))) {
+                        sb.append("\nCERTIFICATIONS\n");
+                        bullets(sb, r.getCertifications());
+                    }
+                }
+                default -> { }
             }
-        }
-        if (!r.getProjects().isEmpty()) {
-            sb.append("\nPROJECTS\n");
-            for (Resume.Project p : r.getProjects()) {
-                line(sb, join(" | ", p.getName(), p.getTechnologies(), p.getLink()));
-                bullets(sb, p.getBullets());
-            }
-        }
-        if (!r.getEducation().isEmpty()) {
-            sb.append("\nEDUCATION\n");
-            for (Resume.Education e : r.getEducation()) {
-                line(sb, join(" | ", e.getDegree(), e.getInstitution(), e.getLocation(),
-                        dates(e.getStartDate(), e.getEndDate()), e.getGrade()));
-            }
-        }
-        if (!r.getCertifications().isEmpty()) {
-            sb.append("\nCERTIFICATIONS\n");
-            bullets(sb, r.getCertifications());
         }
         return sb.toString();
+    }
+
+    public static List<String[]> skillLines(Resume r) {
+        if (r.getSkillGroups().isEmpty()) {
+            List<String> items = clean(r.getSkills());
+            return items.isEmpty() ? List.of() : List.<String[]>of(new String[]{"", String.join(", ", items)});
+        }
+        return r.getSkillGroups().stream()
+                .map(g -> new String[]{Optional.ofNullable(g.getCategory()).orElse("").trim(), String.join(", ", clean(g.getItems()))})
+                .filter(l -> !l[1].isEmpty())
+                .toList();
+    }
+
+    public static List<String> clean(List<String> items) {
+        return items.stream().filter(s -> !TextUtil.isBlank(s)).map(s -> s.trim().replaceAll("\\s+", " ")).toList();
     }
 
     public static String join(String sep, String... parts) {

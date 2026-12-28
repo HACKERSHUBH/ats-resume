@@ -1,5 +1,5 @@
 import { Injectable, signal } from '@angular/core';
-import { Resume, emptyResume } from './models';
+import { Resume, emptyResume, normalizeResume } from './models';
 
 const KEY = 'ats-resume-builder';
 
@@ -16,7 +16,7 @@ export class ResumeStore {
   private load(): Resume {
     try {
       const raw = localStorage.getItem(KEY);
-      return raw ? { ...emptyResume(), ...JSON.parse(raw) } : emptyResume();
+      return raw ? normalizeResume(JSON.parse(raw)) : emptyResume();
     } catch {
       return emptyResume();
     }

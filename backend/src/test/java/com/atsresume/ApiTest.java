@@ -11,7 +11,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@SpringBootTest
+@SpringBootTest(properties = "app.proofread.enabled=false")
 class ApiTest {
 
     static final String JD = """
@@ -72,8 +72,55 @@ class ApiTest {
 
         assertTrue(export.toPdf(t.resume()).length > 500);
         assertTrue(export.toDocx(t.resume()).length > 500);
-        System.out.println("BEFORE=" + t.before().overallScore() + " AFTER=" + t.after().overallScore() + " " + t.after().breakdown());
-        System.out.println(t.changes());
-        System.out.println(t.resume().getSummary());
+    }
+
+    @Autowired ProofreadService proofreader;
+
+    @Test
+    void preservesOrderGroupsAndLayout() {
+        String text = """
+                Jane Roe
+                jane@x.com | +1 555 111 2222
+                EDUCATION
+                B.S. Computer Science | MIT | 2015 - 2019
+                TECHNICAL SKILLS
+                Languages: Java, Python
+                Cloud: AWS, Docker
+                EXPERIENCE
+                Engineer | Foo Inc | Jan 2020 - Present
+                • Developed APIs serving 1M users
+                """;
+        Resume r = parser.parse(text);
+        assertEquals(List.of("education", "skills", "experience"), r.getSectionOrder().subList(0, 3));
+        assertEquals(2, r.getSkillGroups().size());
+        assertEquals("Languages", r.getSkillGroups().get(0).getCategory());
+        assertEquals(List.of("Java", "Python", "AWS", "Docker"), r.getSkills());
+
+        String rendered = ResumeTextRenderer.toText(r);
+        assertTrue(rendered.indexOf("EDUCATION") < rendered.indexOf("SKILLS"));
+        assertTrue(rendered.contains("Languages: Java, Python"));
+
+        r.getLayout().setSkillsStyle("stacked");
+        r.getLayout().setFontFamily("Georgia");
+        assertTrue(export.toPdf(r).length > 500);
+        assertTrue(export.toDocx(r).length > 500);
+
+        TailorResponse t = tailor.tailor(new TailorRequest(null, r, JD, List.of("Kafka"), null));
+        assertTrue(t.resume().getSkillGroups().stream().anyMatch(g -> g.getItems().contains("Kafka")));
+        assertEquals(r.getSectionOrder(), t.resume().getSectionOrder());
+    }
+
+    @Test
+    void proofreadsWithoutTouchingTechTerms() {
+        Resume r = new Resume();
+        r.setSummary("experienced engineer with strong managment skills , i led the the team.");
+        r.setSkillGroups(new java.util.ArrayList<>(List.of(new Resume.SkillGroup("", List.of("Kubernetes")))));
+        List<ProofreadService.Correction> c = proofreader.check(r);
+        List<String> reps = c.stream().map(ProofreadService.Correction::replacement).toList();
+        assertTrue(reps.contains("Experienced"));
+        assertTrue(reps.contains("management"));
+        assertTrue(reps.contains("I"));
+        assertTrue(reps.contains("the"));
+        assertTrue(reps.contains(","));
     }
 }

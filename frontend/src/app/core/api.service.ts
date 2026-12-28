@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import { environment } from '../../environments/environment';
-import { AtsReport, ParseResponse, Resume, TailorResponse } from './models';
+import { AtsReport, Correction, ParseResponse, Resume, TailorResponse } from './models';
 
 @Injectable({ providedIn: 'root' })
 export class ApiService {
@@ -36,6 +36,10 @@ export class ApiService {
 
   parseText(text: string) {
     return this.http.post<ParseResponse>(`${this.base}/resume/parse-text`, { text });
+  }
+
+  proofread(resume: Resume) {
+    return this.http.post<Correction[]>(`${this.base}/resume/proofread`, resume);
   }
 
   download(resume: Resume, format: 'pdf' | 'docx'): Observable<void> {

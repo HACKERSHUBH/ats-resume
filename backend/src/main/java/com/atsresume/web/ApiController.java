@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.List;
 import java.util.Map;
 
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
@@ -24,9 +25,11 @@ public class ApiController {
     private final ResumeParserService parser;
     private final ExportService export;
     private final AiRewriter ai;
+    private final ProofreadService proofreader;
 
     public ApiController(AtsScoringService scoring, TailorService tailor, ResumeParserService parser,
-                         ExportService export, AiRewriter ai) {
+                         ExportService export, AiRewriter ai, ProofreadService proofreader) {
+        this.proofreader = proofreader;
         this.scoring = scoring;
         this.tailor = tailor;
         this.parser = parser;
@@ -59,8 +62,13 @@ public class ApiController {
 
     @PostMapping(value = "/resume/parse", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ParseResponse parse(@RequestPart("file") MultipartFile file) {
-        String text = parser.extractText(file);
-        return new ParseResponse(text, parser.parse(text));
+        ResumeParserService.Extracted ex = parser.extract(file);
+        return new ParseResponse(ex.text(), parser.parse(ex));
+    }
+
+    @PostMapping("/resume/proofread")
+    public List<ProofreadService.Correction> proofread(@RequestBody Resume resume) {
+        return proofreader.check(resume);
     }
 
     @PostMapping("/resume/parse-text")

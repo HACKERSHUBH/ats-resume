@@ -20,6 +20,9 @@ management:
 app:
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:4200}
+  proofread:
+    enabled: ${PROOFREAD_ENABLED:true}
+    url: ${PROOFREAD_URL:https://api.languagetool.org/v2}
   ai:
     base-url: ${AI_BASE_URL:https://generativelanguage.googleapis.com/v1beta/openai}
     api-key: ${AI_API_KEY:}

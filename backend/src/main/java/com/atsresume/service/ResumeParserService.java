@@ -4,8 +4,11 @@ import com.atsresume.model.Resume;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.text.PDFTextStripper;
+import org.apache.pdfbox.text.TextPosition;
 import org.apache.poi.xwpf.extractor.XWPFWordExtractor;
 import org.apache.poi.xwpf.usermodel.XWPFDocument;
+import org.apache.poi.xwpf.usermodel.XWPFParagraph;
+import org.apache.poi.xwpf.usermodel.XWPFRun;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
@@ -28,26 +31,78 @@ public class ResumeParserService {
                     + "((?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\\.?\\s+\\d{4}|\\d{1,2}/\\d{4}|\\d{4}|present|current|now|till date)");
     private static final Pattern BULLET = Pattern.compile("^[•\\-*▪●◦·➢►✓>]+\\s*");
 
+    public record Extracted(String text, String fontFamily, Double fontSize) {}
+
     public String extractText(MultipartFile file) {
+        return extract(file).text();
+    }
+
+    public Extracted extract(MultipartFile file) {
         String name = Optional.ofNullable(file.getOriginalFilename()).orElse("").toLowerCase(Locale.ROOT);
+        Map<String, Integer> fonts = new HashMap<>();
+        Map<Double, Integer> sizes = new HashMap<>();
         try (InputStream in = file.getInputStream()) {
             if (name.endsWith(".pdf")) {
                 try (PDDocument doc = Loader.loadPDF(file.getBytes())) {
-                    PDFTextStripper s = new PDFTextStripper();
+                    PDFTextStripper s = new PDFTextStripper() {
+                        @Override
+                        protected void writeString(String text, List<TextPosition> positions) throws IOException {
+                            for (TextPosition tp : positions) {
+                                if (tp.getFont() != null && tp.getFont().getName() != null) fonts.merge(tp.getFont().getName(), 1, Integer::sum);
+                                sizes.merge(Math.round(tp.getFontSizeInPt() * 2) / 2.0, 1, Integer::sum);
+                            }
+                            super.writeString(text, positions);
+                        }
+                    };
                     s.setSortByPosition(true);
-                    return s.getText(doc);
+                    String text = s.getText(doc);
+                    return new Extracted(text, mapFont(top(fonts)), bodySize(sizes));
                 }
             }
             if (name.endsWith(".docx")) {
                 try (XWPFDocument doc = new XWPFDocument(in); XWPFWordExtractor ex = new XWPFWordExtractor(doc)) {
-                    return ex.getText();
+                    for (XWPFParagraph p : doc.getParagraphs()) {
+                        for (XWPFRun r : p.getRuns()) {
+                            int len = Optional.ofNullable(r.text()).orElse("").length();
+                            if (len == 0) continue;
+                            if (r.getFontFamily() != null) fonts.merge(r.getFontFamily(), len, Integer::sum);
+                            if (r.getFontSizeAsDouble() != null) sizes.merge(r.getFontSizeAsDouble(), len, Integer::sum);
+                        }
+                    }
+                    return new Extracted(ex.getText(), mapFont(top(fonts)), bodySize(sizes));
                 }
             }
-            if (name.endsWith(".txt") || name.endsWith(".md")) return new String(file.getBytes(), StandardCharsets.UTF_8);
+            if (name.endsWith(".txt") || name.endsWith(".md")) return new Extracted(new String(file.getBytes(), StandardCharsets.UTF_8), null, null);
         } catch (IOException e) {
             throw new ResponseStatusException(BAD_REQUEST, "Could not read file: " + e.getMessage());
         }
         throw new ResponseStatusException(BAD_REQUEST, "Unsupported file type. Upload PDF, DOCX or TXT.");
+    }
+
+    public Resume parse(Extracted ex) {
+        Resume r = parse(ex.text());
+        if (ex.fontFamily() != null) r.getLayout().setFontFamily(ex.fontFamily());
+        if (ex.fontSize() != null) r.getLayout().setFontSize(ex.fontSize());
+        return r;
+    }
+
+    private static <K> K top(Map<K, Integer> counts) {
+        return counts.entrySet().stream().max(Map.Entry.comparingByValue()).map(Map.Entry::getKey).orElse(null);
+    }
+
+    private static Double bodySize(Map<Double, Integer> sizes) {
+        Double s = top(sizes);
+        return s == null ? null : Math.max(9, Math.min(12, s));
+    }
+
+    private static String mapFont(String raw) {
+        if (raw == null) return null;
+        String f = raw.toLowerCase(Locale.ROOT);
+        for (String[] m : new String[][]{{"calibri", "Calibri"}, {"arial", "Arial"}, {"helvetica", "Helvetica"}, {"times", "Times New Roman"},
+                {"georgia", "Georgia"}, {"garamond", "Garamond"}, {"cambria", "Cambria"}, {"verdana", "Verdana"}, {"tahoma", "Tahoma"}}) {
+            if (f.contains(m[0])) return m[1];
+        }
+        return null;
     }
 
     public Resume parse(String text) {
@@ -63,12 +118,14 @@ public class ResumeParserService {
         if (m.find()) r.setLinkedin(m.group());
 
         Map<String, List<String>> sections = new LinkedHashMap<>();
+        List<String> order = new ArrayList<>();
         String current = "header";
         sections.put(current, new ArrayList<>());
         for (String line : lines) {
             String key = sectionKey(line);
             if (key != null) {
                 current = key;
+                if (Resume.DEFAULT_ORDER.contains(key) && !order.contains(key)) order.add(key);
                 sections.putIfAbsent(current, new ArrayList<>());
             } else if (!line.isEmpty()) {
                 sections.get(current).add(line);
@@ -85,13 +142,22 @@ public class ResumeParserService {
         }
 
         r.setSummary(String.join(" ", sections.getOrDefault("summary", List.of())).trim());
-        List<String> skills = new ArrayList<>();
+        LinkedHashMap<String, LinkedHashSet<String>> groups = new LinkedHashMap<>();
         for (String l : sections.getOrDefault("skills", List.of())) {
             String v = BULLET.matcher(l).replaceFirst("");
-            if (v.contains(":")) v = v.substring(v.indexOf(':') + 1);
-            Arrays.stream(v.split("[,;|•]")).map(String::trim).filter(s -> !s.isEmpty() && s.length() < 50).forEach(skills::add);
+            String cat = "";
+            int colon = v.indexOf(':');
+            if (colon > 0 && colon <= 40) { cat = v.substring(0, colon).trim(); v = v.substring(colon + 1); }
+            String key = cat;
+            Arrays.stream(v.split("[,;|•]")).map(String::trim).filter(s -> !s.isEmpty() && s.length() < 50)
+                    .forEach(s -> groups.computeIfAbsent(key, k -> new LinkedHashSet<>()).add(s));
         }
-        r.setSkills(new ArrayList<>(new LinkedHashSet<>(skills)));
+        groups.entrySet().removeIf(e -> e.getValue().isEmpty());
+        r.setSkillGroups(groups.entrySet().stream().map(e -> new Resume.SkillGroup(e.getKey(), new ArrayList<>(e.getValue())))
+                .collect(java.util.stream.Collectors.toCollection(ArrayList::new)));
+        r.setSkills(r.allSkills());
+        order.addAll(Resume.DEFAULT_ORDER.stream().filter(s -> !order.contains(s)).toList());
+        r.setSectionOrder(order);
         r.setExperience(parseExperience(sections.getOrDefault("experience", List.of())));
         r.setProjects(parseProjects(sections.getOrDefault("projects", List.of())));
         r.setEducation(parseEducation(sections.getOrDefault("education", List.of())));
