@@ -4,7 +4,7 @@ import com.atsresume.model.Resume;
 import com.lowagie.text.*;
 import com.lowagie.text.Document;
 import com.lowagie.text.pdf.PdfWriter;
-import com.lowagie.text.pdf.draw.LineSeparator;
+import com.lowagie.text.pdf.PdfContentByte;
 import com.lowagie.text.pdf.draw.VerticalPositionMark;
 import org.apache.poi.xwpf.usermodel.*;
 import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTPageMar;
@@ -78,7 +78,7 @@ public class ExportService {
 
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         Document doc = new Document(PageSize.LETTER, m, m, m, m);
-        PdfWriter.getInstance(doc, out);
+        PdfWriter writer = PdfWriter.getInstance(doc, out);
         doc.addTitle(isBlank(r.getFullName()) ? "Resume" : r.getFullName() + " - Resume");
         doc.addAuthor(r.getFullName());
         doc.open();
@@ -89,11 +89,22 @@ public class ExportService {
 
         for (String s : r.orderedSections()) {
             if (!hasContent(r, s)) continue;
+            float hs = f.heading().getSize();
+            float after = hs * 0.25f + para + 3;
             Paragraph h = new Paragraph(heading(r, s), f.heading());
+            h.setLeading(hs * 1.2f);
             h.setSpacingBefore((float) l.getSectionSpacing());
-            h.setSpacingAfter(para + 3);
-            h.add(new Chunk(new LineSeparator(0.7f, 100, DARK, Element.ALIGN_CENTER, -3)));
+            h.setSpacingAfter(after);
             doc.add(h);
+            float ruleY = writer.getVerticalPosition(false) + after - hs * 0.22f;
+            PdfContentByte cb = writer.getDirectContent();
+            cb.saveState();
+            cb.setColorStroke(DARK);
+            cb.setLineWidth(0.75f);
+            cb.moveTo(doc.left(), ruleY);
+            cb.lineTo(doc.right(), ruleY);
+            cb.stroke();
+            cb.restoreState();
             switch (s) {
                 case "summary" -> add(doc, r.getSummary(), f.body(), bodyAlign, lead, 0, para);
                 case "skills" -> {
@@ -168,10 +179,14 @@ public class ExportService {
         Paragraph p = new Paragraph();
         p.setLeading(lf.getSize() * lead);
         p.setSpacingBefore(before + 2);
-        p.add(new Chunk(left, lf));
-        if (!isBlank(right)) {
-            p.add(new Chunk(new VerticalPositionMark()));
-            p.add(new Chunk(right.trim(), rf));
+        p.add(new Chunk(isBlank(left) ? " " : left.trim(), lf));
+        String r = isBlank(right) ? "" : right.trim();
+        if (!r.isEmpty()) {
+            float rw = rf.getCalculatedBaseFont(false).getWidthPoint(r, rf.getCalculatedSize());
+            Chunk tab = new Chunk(new VerticalPositionMark(), doc.right() - doc.left() - rw, true);
+            tab.setFont(FontFactory.getFont(FontFactory.HELVETICA, 0.01f));
+            p.add(tab);
+            p.add(new Chunk(r, rf));
         }
         doc.add(p);
     }
