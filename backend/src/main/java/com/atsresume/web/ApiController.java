@@ -39,7 +39,8 @@ public class ApiController {
 
     @GetMapping("/info")
     public Map<String, Object> info() {
-        return Map.of("aiEnabled", ai.enabled(), "version", "1.0.0");
+        String commit = System.getenv().getOrDefault("RENDER_GIT_COMMIT", "local");
+        return Map.of("aiEnabled", ai.enabled(), "version", "1.0.0", "commit", commit.substring(0, Math.min(7, commit.length())));
     }
 
     @PostMapping("/ats/score")
