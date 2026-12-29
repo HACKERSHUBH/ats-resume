@@ -4,18 +4,24 @@ import com.atsresume.model.Resume;
 import com.lowagie.text.*;
 import com.lowagie.text.Document;
 import com.lowagie.text.pdf.PdfWriter;
+import com.lowagie.text.pdf.BaseFont;
 import com.lowagie.text.pdf.PdfContentByte;
 import com.lowagie.text.pdf.draw.VerticalPositionMark;
 import org.apache.poi.xwpf.usermodel.*;
 import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTPageMar;
 import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTPageSz;
 import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTSectPr;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.awt.Color;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.math.BigInteger;
 import java.util.List;
 import java.util.Set;
@@ -44,12 +50,38 @@ public class ExportService {
 
     private record Fonts(Font name, Font title, Font small, Font heading, Font bold, Font body, Font italic) {}
 
+    private static final Logger log = LoggerFactory.getLogger(ExportService.class);
+    private static final Map<String, byte[]> CARLITO = new ConcurrentHashMap<>();
+
+    private static BaseFont carlito(String file) throws DocumentException, IOException {
+        byte[] data = CARLITO.computeIfAbsent(file, f -> {
+            try (InputStream in = ExportService.class.getResourceAsStream("/fonts/" + f)) {
+                return in.readAllBytes();
+            } catch (IOException | NullPointerException e) {
+                throw new IllegalStateException("Missing font " + f, e);
+            }
+        });
+        return BaseFont.createFont(file, BaseFont.IDENTITY_H, BaseFont.EMBEDDED, true, data, null);
+    }
+
     private Fonts fonts(Resume.Layout l) {
-        boolean serif = SERIF.contains(l.getFontFamily() == null ? "" : l.getFontFamily().toLowerCase());
+        String family = l.getFontFamily() == null ? "" : l.getFontFamily().trim().toLowerCase();
+        float fs = (float) l.getFontSize();
+        if (family.isEmpty() || family.equals("calibri")) {
+            try {
+                BaseFont reg = carlito("Carlito-Regular.ttf"), bold = carlito("Carlito-Bold.ttf"), ital = carlito("Carlito-Italic.ttf");
+                return new Fonts(new Font(bold, fs * 1.75f, Font.NORMAL, DARK), new Font(reg, fs * 1.1f, Font.NORMAL, DARK),
+                        new Font(reg, fs * 0.92f, Font.NORMAL, DARK), new Font(bold, fs * 1.1f, Font.NORMAL, DARK),
+                        new Font(bold, fs, Font.NORMAL, DARK), new Font(reg, fs, Font.NORMAL, DARK),
+                        new Font(ital, fs * 0.95f, Font.NORMAL, DARK));
+            } catch (Exception e) {
+                log.warn("Carlito unavailable, falling back to Helvetica: {}", e.getMessage());
+            }
+        }
+        boolean serif = SERIF.contains(family);
         String reg = serif ? FontFactory.TIMES_ROMAN : FontFactory.HELVETICA;
         String bold = serif ? FontFactory.TIMES_BOLD : FontFactory.HELVETICA_BOLD;
         String ital = serif ? FontFactory.TIMES_ITALIC : FontFactory.HELVETICA_OBLIQUE;
-        float fs = (float) l.getFontSize();
         return new Fonts(FontFactory.getFont(bold, fs * 1.75f, DARK), FontFactory.getFont(reg, fs * 1.1f, DARK),
                 FontFactory.getFont(reg, fs * 0.92f, DARK), FontFactory.getFont(bold, fs * 1.1f, DARK),
                 FontFactory.getFont(bold, fs, DARK), FontFactory.getFont(reg, fs, DARK), FontFactory.getFont(ital, fs * 0.95f, DARK));
@@ -179,6 +211,7 @@ public class ExportService {
         Paragraph p = new Paragraph();
         p.setLeading(lf.getSize() * lead);
         p.setSpacingBefore(before + 2);
+        p.setIndentationRight(-3f);
         p.add(new Chunk(isBlank(left) ? " " : left.trim(), lf));
         String r = isBlank(right) ? "" : right.trim();
         if (!r.isEmpty()) {
