@@ -15,7 +15,7 @@ const ACTION_VERBS = ['Architected', 'Automated', 'Delivered', 'Designed', 'Deve
   'Improved', 'Increased', 'Launched', 'Led', 'Migrated', 'Optimized', 'Reduced', 'Scaled', 'Spearheaded', 'Streamlined'];
 
 const SECTION_TITLES: Record<SectionKey, string> = {
-  summary: 'Professional summary', skills: 'Skills', experience: 'Professional experience',
+  summary: 'Summary', skills: 'Skills', experience: 'Experience',
   projects: 'Projects', education: 'Education', certifications: 'Certifications', awards: 'Awards'
 };
 

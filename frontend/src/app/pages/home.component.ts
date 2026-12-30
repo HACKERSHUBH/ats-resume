@@ -30,7 +30,7 @@ import { RouterLink } from '@angular/router';
       <h2>What enterprise ATS platforms expect</h2>
       <ul>
         <li>Single-column layout - no tables, text boxes, columns, images, icons or graphics.</li>
-        <li>Standard section headings: Professional Summary, Skills, Professional Experience, Education, Certifications.</li>
+        <li>Standard section headings: Summary, Skills, Experience, Education, Certifications.</li>
         <li>Standard fonts (Calibri, Arial, Helvetica) at 10-12pt, contact details in the body (not in headers/footers).</li>
         <li>Consistent dates (e.g. "Mar 2021 - Present") and job title, company on every role.</li>
         <li>Exact keywords from the job description, used naturally in Skills and in experience bullets.</li>

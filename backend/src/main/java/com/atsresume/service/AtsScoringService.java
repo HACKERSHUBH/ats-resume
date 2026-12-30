@@ -90,10 +90,10 @@ public class AtsScoringService {
         boolean hasSkills = sections.stream().anyMatch(s -> s.contains("skills") || s.contains("competencies"));
         int secScore = (hasSummary ? 20 : 0) + (hasExp ? 35 : 0) + (hasEdu ? 20 : 0) + (hasSkills ? 25 : 0);
         b.put("Sections", secScore);
-        if (!hasExp) sug.add(new Suggestion("high", "Sections", "Add a clearly titled \"Professional Experience\" section."));
+        if (!hasExp) sug.add(new Suggestion("high", "Sections", "Add a clearly titled \"Experience\" section."));
         if (!hasSkills) sug.add(new Suggestion("high", "Sections", "Add a \"Skills\" section - ATS parsers look for it explicitly."));
         if (!hasEdu) sug.add(new Suggestion("medium", "Sections", "Add an \"Education\" section with degree, institution and dates."));
-        if (!hasSummary) sug.add(new Suggestion("low", "Sections", "Add a 2-4 line \"Professional Summary\" targeted to the role."));
+        if (!hasSummary) sug.add(new Suggestion("low", "Sections", "Add a 2-4 line \"Summary\" targeted to the role."));
 
         boolean email = TextUtil.EMAIL.matcher(raw).find();
         boolean phone = TextUtil.PHONE.matcher(raw).find();

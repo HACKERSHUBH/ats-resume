@@ -29,7 +29,7 @@ public final class ResumeTextRenderer {
         for (String s : r.orderedSections()) {
             switch (s) {
                 case "summary" -> {
-                    if (!TextUtil.isBlank(r.getSummary())) sb.append("\nPROFESSIONAL SUMMARY\n").append(r.getSummary().trim()).append('\n');
+                    if (!TextUtil.isBlank(r.getSummary())) sb.append("\nSUMMARY\n").append(r.getSummary().trim()).append('\n');
                 }
                 case "skills" -> {
                     List<String[]> lines = skillLines(r);
@@ -40,7 +40,7 @@ public final class ResumeTextRenderer {
                 }
                 case "experience" -> {
                     if (r.getExperience().stream().anyMatch(e -> !TextUtil.isBlank(e.getRole()) || !TextUtil.isBlank(e.getCompany()))) {
-                        sb.append("\nPROFESSIONAL EXPERIENCE\n");
+                        sb.append("\nEXPERIENCE\n");
                         for (Resume.Experience e : r.getExperience()) {
                             line(sb, join(" | ", e.getRole(), e.getCompany(), e.getLocation(), dates(e.getStartDate(), e.getEndDate())));
                             bullets(sb, e.getBullets());

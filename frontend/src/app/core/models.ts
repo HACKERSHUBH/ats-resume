@@ -64,7 +64,7 @@ export const emptyAward = entry;
 export type SectionKey = 'summary' | 'skills' | 'experience' | 'projects' | 'education' | 'certifications' | 'awards';
 
 export const SECTION_LABELS: Record<SectionKey, string> = {
-  summary: 'PROFESSIONAL SUMMARY', skills: 'SKILLS', experience: 'PROFESSIONAL EXPERIENCE',
+  summary: 'SUMMARY', skills: 'SKILLS', experience: 'EXPERIENCE',
   projects: 'PROJECTS', education: 'EDUCATION', certifications: 'CERTIFICATIONS', awards: 'AWARDS'
 };
 

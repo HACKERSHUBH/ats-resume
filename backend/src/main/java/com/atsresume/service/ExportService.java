@@ -35,7 +35,7 @@ public class ExportService {
     private static final Color DARK = new Color(33, 33, 33);
     private static final Set<String> SERIF = Set.of("times new roman", "georgia", "garamond", "cambria", "book antiqua");
     private static final java.util.Map<String, String> HEADINGS = java.util.Map.of(
-            "summary", "PROFESSIONAL SUMMARY", "skills", "SKILLS", "experience", "PROFESSIONAL EXPERIENCE",
+            "summary", "SUMMARY", "skills", "SKILLS", "experience", "EXPERIENCE",
             "projects", "PROJECTS", "education", "EDUCATION", "certifications", "CERTIFICATIONS", "awards", "AWARDS");
 
     private static String heading(Resume r, String s) {
